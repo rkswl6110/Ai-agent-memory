@@ -53,7 +53,7 @@ def cmd_new():
     ask = input('① 무슨 공문을 쓸까요? > ').strip()
     if not ask: sys.exit('요청이 비었습니다.')
     spec = ''.join(load(os.path.join(KNOW, '공문_' + n + '.md')) for n in
-        ['형식_스펙','문안_관용구','유형별_템플릿','스타일_금기','작성_워크플로'])
+        ['형식_스펙','문안_관용구','유형별_템플릿','스타일_금기','작성_워크플로','본문전개_기승전'])
     hist = ''.join('\n--- ' + os.path.basename(f) + ' ---\n' + load(f)
                    for f in glob.glob(os.path.join(KNOW, '거래처', '*.md'))
                    if os.path.basename(f)[:-3] in ask)
