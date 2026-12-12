@@ -232,8 +232,15 @@ class H(BaseHTTPRequestHandler):
             return self._send(pg_draft(did, draft_text))
         if self.path == '/confirm':
             did, final = d.get('did'), d.get('final', '')
+            draft_path = os.path.join(agent.OUT, did + '.md')
+            draft_txt = agent.load(draft_path)
             os.makedirs(agent.FINAL, exist_ok=True)
             open(os.path.join(agent.FINAL, did + '.md'), 'w', encoding='utf-8').write(final + '\n')
+            if draft_txt.strip() and final.strip() and draft_txt.strip() != final.strip():
+                changes = agent.diff_feedback(draft_txt, final)
+                if changes:
+                    note = '; '.join(changes[:5])[:120] + ' (초안에서 사용자가 수정 — 자동 기록)'
+                    agent.record_score(did, '4', note)
             return self._redirect('/draft_view/' + did)
         if self.path == '/score':
             did, score, note = d.get('did'), d.get('score'), d.get('note', '')
