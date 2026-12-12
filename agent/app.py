@@ -236,6 +236,7 @@ class H(BaseHTTPRequestHandler):
             draft_txt = agent.load(draft_path)
             os.makedirs(agent.FINAL, exist_ok=True)
             open(os.path.join(agent.FINAL, did + '.md'), 'w', encoding='utf-8').write(final + '\n')
+            # 사용자 수정 → 변경추적 기록 + 자동 피드백 (수정이 증발하지 않게)
             if draft_txt.strip() and final.strip() and draft_txt.strip() != final.strip():
                 changes = agent.diff_feedback(draft_txt, final)
                 if changes:

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""나만의 공문 에이전트 v3.2 — 폼 모드 + 웹 조종반용 함수형 API + 변경추적.
+"""나만의 공문 에이전트 v3.2 — 폼 모드 + 웹 조종반용 함수형 API.
 CLI 사용법:
   python3 agent.py form "공문 요청"                 # ① 질문 폼 생성 → forms/D-...-질문.md
   python3 agent.py draft forms/D-...-질문.md       # ② 채워진 폼으로 초안 → output/D-....md
