@@ -47,7 +47,10 @@ def gemini(prompt, model):
         data=json.dumps({'contents': [{'parts': [{'text': prompt}]}]}).encode(),
         headers={'Content-Type': 'application/json'})
     d = json.load(urllib.request.urlopen(req, timeout=300))
-    return d['candidates'][0]['content']['parts'][0]['text']
+    parts = d.get('candidates', [{}])[0].get('content', {}).get('parts', [])
+    text = ''.join(p.get('text', '') for p in parts if not p.get('thought'))
+    if not text: raise RuntimeError('Gemini 응답이 비었습니다 — 다시 시도하세요')
+    return text
 
 def local(prompt, model):
     req = urllib.request.Request('http://localhost:11434/api/generate',
