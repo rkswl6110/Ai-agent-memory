@@ -3,14 +3,14 @@
 """공문 에이전트 조종반 v4 — 웹 대시보드 (터미널 없이 모든 것).
 실행:  python3 agent/app.py   →  브라우저에서 http://localhost:8787 자동 열림
 구성:  대시보드 / 새 공문(폼) / 초안·확정·평가 / 규칙(헌법·페르소나) / 평가부 / 두뇌 해설
-의존:  파이썬 기본 라이브러리만 + 같은 폴더의 agent.py (v3.1)
+의존:  파이썬 기본 라이브러리만 + 같은 폴더의 agent.py (v3.2)
 """
 import json, os, subprocess, sys, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import webbrowser
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import agent  # v3.1 — make_form / make_draft / api / ROUTES 사용
+import agent  # v3.2 — make_form / make_draft_from_text / save_version / diff_feedback / record_score
 
 PORT = 8787
 
@@ -131,13 +131,13 @@ def pg_draft(did, draft_text):
     final_html = ('<p class="ok">✅ 확정본 저장됨 — 아래에서 바로 평가를 남기세요.</p>' if exists else
         f"""<form method="post" action="/confirm" class="inline">
         <input type="hidden" name="did" value="{esc(did)}">
-        <textarea name="final" style="min-height:280px" placeholder="이 화면에서 바로 고치고 저장할 수 있습니다">{esc(draft_text)}</textarea>
-        <p><button class="btn">✔ 이 내용으로 확정 저장</button></p></form>""")
+        <textarea name="final" style="min-height:280px" placeholder="이 화면에서 바로 고치고 저장할 수 있습니다. 수정한 차이는 자동으로 변경추적·평가부에 기록됩니다">{esc(draft_text)}</textarea>
+        <p><button class="btn">✔ 이 내용으로 확정 저장</button> <small class="note">수정 없이 누르면 모범 초안(5점)으로 기록됩니다</small></p></form>""")
     score_html = f"""<div class="card"><h1>⑤ 평가 (1~5점)</h1>
     <form method="post" action="/score">
       <input type="hidden" name="did" value="{esc(did)}">
       점수: <select name="score"><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select>
-      <input type="text" name="note" placeholder='한 줄 피드백: 무엇이 아웠고 어떻게 고쳤나' style="margin:8px 0">
+      <input type="text" name="note" placeholder='한 줄 총평: 무엇이 아웠고 어떻게 고쳤나' style="margin:8px 0">
       <p><button class="btn red">평가 기록 (다음 공문부터 자동 반영)</button></p>
     </form></div>""" if exists else ''
     body = f"""<div class="card"><h1>④ 초안 <small class="note">({esc(did)})</small></h1><pre>{esc(draft_text)}</pre></div>
@@ -221,14 +221,14 @@ class H(BaseHTTPRequestHandler):
         if self.path == '/new':
             ask = d.get('ask', '').strip()
             if not ask: return self._redirect('/new')
-            path = agent.make_form(ask)          # ← v3.1 함수: forms/D-...-질문.md 생성
+            path = agent.make_form(ask)          # v3.2 함수: forms/D-...-질문.md 생성
             did = os.path.basename(path).split('-질문')[0]
             return self._redirect('/form/' + did + '?ask=' + urllib.parse.quote(ask))
         if self.path == '/draft':
             did, ask, form_text = d.get('did'), d.get('ask', ''), d.get('form', '')
             os.makedirs(agent.FORMS, exist_ok=True)
             open(os.path.join(agent.FORMS, did + '-질문.md'), 'w', encoding='utf-8').write(form_text)
-            draft_text = agent.make_draft_from_text(ask, form_text)   # 아래 참고: 폼 텍스트로 직접 초안
+            draft_text = agent.make_draft_from_text(ask, form_text)   # 폼 텍스트로 직접 초안
             return self._send(pg_draft(did, draft_text))
         if self.path == '/confirm':
             did, final = d.get('did'), d.get('final', '')
@@ -236,17 +236,20 @@ class H(BaseHTTPRequestHandler):
             draft_txt = agent.load(draft_path)
             os.makedirs(agent.FINAL, exist_ok=True)
             open(os.path.join(agent.FINAL, did + '.md'), 'w', encoding='utf-8').write(final + '\n')
-            # 사용자 수정 → 변경추적 기록 + 자동 피드백 (수정이 증발하지 않게)
-            if draft_txt.strip() and final.strip() and draft_txt.strip() != final.strip():
-                changes = agent.diff_feedback(draft_txt, final)
+            # 변경추적 + 자동 피드백: 수정이 있으면 차이 기록, 없으면 모범 초안(5점)으로 기록 — 어느 쪽이든 배움이 증발하지 않게
+            draft_cmp, final_cmp = agent.strip_header(draft_txt), agent.strip_header(final)
+            if final_cmp.strip() and draft_cmp.strip() != final_cmp.strip():
+                changes = agent.diff_feedback(draft_cmp, final_cmp)
                 if changes:
-                    agent.save_version(did, draft_txt, final, changes)
+                    agent.save_version(did, draft_cmp, final_cmp, changes)
                     note = '; '.join(changes[:5])[:120] + ' (사용자 수정 — 변경추적 자동 기록)'
                     agent.record_score(did, '4', note)
+            else:
+                agent.record_score(did, '5', '수정 없이 그대로 확정 — 모범 초안 후보 (자동 기록)')
             return self._redirect('/draft_view/' + did)
         if self.path == '/score':
             did, score, note = d.get('did'), d.get('score'), d.get('note', '')
-            agent.record_score(did, score, note)  # 아래 참고: 푸시 실패해도 기록은 저장
+            agent.record_score(did, score, note)
             return self._redirect('/ledger')
         if self.path == '/rules':
             which = d.get('which')
