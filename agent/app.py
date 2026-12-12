@@ -239,7 +239,8 @@ class H(BaseHTTPRequestHandler):
             if draft_txt.strip() and final.strip() and draft_txt.strip() != final.strip():
                 changes = agent.diff_feedback(draft_txt, final)
                 if changes:
-                    note = '; '.join(changes[:5])[:120] + ' (초안에서 사용자가 수정 — 자동 기록)'
+                    agent.save_version(did, draft_txt, final, changes)
+                    note = '; '.join(changes[:5])[:120] + ' (사용자 수정 — 변경추적 자동 기록)'
                     agent.record_score(did, '4', note)
             return self._redirect('/draft_view/' + did)
         if self.path == '/score':
@@ -257,12 +258,14 @@ class H(BaseHTTPRequestHandler):
 def _draft_view(self, did):
     path = os.path.join(agent.FINAL, did + '.md')
     txt = agent.load(path)
+    hist = agent.load(os.path.join(agent.OUT, '이력', did + '-변경추적.md'))
+    hist_html = '<div class="card"><h1>🔎 변경 추적</h1><pre>' + esc(hist) + '</pre></div>' if hist else ''
     score_html = f"""<div class="card"><h1>⑤ 평가 (1~5점)</h1>
     <form method="post" action="/score"><input type="hidden" name="did" value="{esc(did)}">
     점수: <select name="score"><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select>
     <input type="text" name="note" placeholder='한 줄 피드백' style="margin:8px 0">
     <p><button class="btn red">평가 기록</button></p></form></div>"""
-    self._send(page('확정본', f'<div class="card"><h1>확정본 {esc(did)}</h1><pre>{esc(txt)}</pre></div>' + score_html, '/new'))
+    self._send(page('확정본', f'<div class="card"><h1>확정본 {esc(did)}</h1><pre>{esc(txt)}</pre></div>' + hist_html + score_html, '/new'))
 
 H_dorig = H.do_GET
 def do_GET_with_draftview(self):
