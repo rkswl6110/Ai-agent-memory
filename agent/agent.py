@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""나만의 공문 에이전트 v3.2 — 폼 모드 + 웹 조종반용 함수형 API.
+"""나만의 공문 에이전트 v3.2 — 폼 모드 + 웹 조종반용 함수형 API + 변경추적.
 CLI 사용법:
   python3 agent.py form "공문 요청"                 # ① 질문 폼 생성 → forms/D-...-질문.md
   python3 agent.py draft forms/D-...-질문.md       # ② 채워진 폼으로 초안 → output/D-....md
@@ -136,6 +136,22 @@ def save_draft(did, ask, form_name, draft):
     path = os.path.join(OUT, did + '.md')
     open(path, 'w', encoding='utf-8').write('# id: ' + did + '\n# 요청: ' + ask +
                                             '\n# 폼: ' + form_name + '\n\n' + draft + '\n')
+    return path
+
+HIST = os.path.join(OUT, '이력')
+
+def save_version(did, old, new, changes):
+    """변경추적: 수정 회차마다 시각·차이·전문을 이력 파일에 누적 기록. 반환: 이력 경로."""
+    os.makedirs(HIST, exist_ok=True)
+    path = os.path.join(HIST, did + '-변경추적.md')
+    if not os.path.exists(path):
+        open(path, 'w', encoding='utf-8').write('# 변경추적 — ' + did + '\n\n## v1 (에이전트 초안)\n' + old.strip() + '\n')
+    n = open(path, encoding='utf-8').read().count('\n## v')
+    stamp = datetime.datetime.now().strftime('%Y-%m-%d %H:%M')
+    body = ('\n\n## v' + str(n + 1) + ' — ' + stamp + ' (사용자 수정)\n'
+            + '\n'.join('- ' + c for c in changes)
+            + '\n\n### v' + str(n + 1) + ' 전문\n' + new.strip() + '\n')
+    open(path, 'a', encoding='utf-8').write(body)
     return path
 
 def diff_feedback(old, new):
