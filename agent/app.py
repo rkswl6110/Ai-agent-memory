@@ -124,7 +124,7 @@ def pg_form(did, ask):
 
 def pg_draft(did, draft_text):
     os.makedirs(agent.OUT, exist_ok=True)
-    agent.open(os.path.join(agent.OUT, did + '.md'), 'w', encoding='utf-8').write(
+    open(os.path.join(agent.OUT, did + '.md'), 'w', encoding='utf-8').write(
         '# id: ' + did + '\n# 요청: (폼에서 생성)\n\n' + draft_text + '\n')
     path = os.path.join(agent.FINAL, did + '.md')
     exists = os.path.exists(path)
