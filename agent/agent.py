@@ -138,6 +138,24 @@ def save_draft(did, ask, form_name, draft):
                                             '\n# 폼: ' + form_name + '\n\n' + draft + '\n')
     return path
 
+def diff_feedback(old, new):
+    """초안 vs 확정본 줄 비교 — 사용자가 수정한 부분을 피드백 문장으로 변환 (학습 없는 배움의 흐름 방지)."""
+    import difflib
+    old_l, new_l = old.splitlines(), new.splitlines()
+    sm = difflib.SequenceMatcher(None, old_l, new_l)
+    changes = []
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        if tag == 'replace':
+            for k in range(max(i2 - i1, j2 - j1)):
+                o = old_l[i1 + k] if i1 + k < i2 else ''
+                n = new_l[j1 + k] if j1 + k < j2 else ''
+                if o or n: changes.append((o or '(추가)') + ' → ' + (n or '(삭제)'))
+        elif tag == 'insert':
+            changes.append('(추가) ' + ' / '.join(new_l[j1:j2]))
+        elif tag == 'delete':
+            changes.append('(삭제) ' + ' / '.join(old_l[i1:i2]))
+    return changes
+
 def record_score(did, score, note):
     """평가 한 줄을 평가부에 추가 + git 커밋(푸시는 실패해도 기록은 저장). 반환: 안내 문자열."""
     os.makedirs(os.path.dirname(LEDGER), exist_ok=True)
