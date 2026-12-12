@@ -154,6 +154,10 @@ def save_version(did, old, new, changes):
     open(path, 'a', encoding='utf-8').write(body)
     return path
 
+def strip_header(text):
+    """초안 파일 머리(# id: 등 메타 줄) 제거 — 피드백 비교 노이즈 방지."""
+    return '\n'.join(l for l in text.splitlines() if not l.startswith('# '))
+
 def diff_feedback(old, new):
     """초안 vs 확정본 줄 비교 — 사용자가 수정한 부분을 피드백 문장으로 변환 (학습 없는 배움의 흐름 방지)."""
     import difflib
